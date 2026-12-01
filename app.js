@@ -169,16 +169,30 @@ async function load(){
     }
   }
   const liquidated=applyDepositLiquidations();
+  const seeded=applyDepositSeeds();
   applyLedger();
   dataLoaded=true;
   persistLocal();
-  if((depositTxs.length&&!cloudHadDeposits)||liquidated){
+  if((depositTxs.length&&!cloudHadDeposits)||liquidated||seeded){
     try{await save();}catch(e){console.error(e);}
   }
 }
 // Liquidación total de los dos depósitos (06/11/2026). Se apunta una sola vez (id fijo) por el valor
 // acumulado (aportado + intereses) que calcula la propia app en esa fecha.
 const DEP_LIQUIDATIONS=[{id:'liq-EUR-20261106',k:'EUR',d:'2026-11-06'},{id:'liq-USD-20261106',k:'USD',d:'2026-11-06'}];
+// Aportación 01/12/2026: fondo USD 3.000 $ al 3,69% TIR con intereses diarios.
+// Se apunta una sola vez (id fijo). El devengo es el de la app: simple diario TIN/365.
+const DEP_SEEDS=[{id:'dep-usd-fondo-20261201',d:'2026-12-01',k:'USD',a:3000,tin:3.69,note:'Fondo USD 3,69% TIR (interés diario)'}];
+function applyDepositSeeds(){
+  let added=false;
+  DEP_SEEDS.forEach(function(S){
+    if(depositTxs.some(function(t){return t&&(t.id===S.id||(t.k===S.k&&t.d===S.d&&Math.abs((+t.a||0)-S.a)<0.01));}))return;
+    depositTxs.push({id:S.id,d:S.d,k:S.k,a:S.a,tin:S.tin,note:S.note});
+    if(S.tin!=null) deposits[S.k]={tin:S.tin};
+    added=true;
+  });
+  return added;
+}
 function applyDepositLiquidations(){
   let added=false;
   DEP_LIQUIDATIONS.forEach(function(L){

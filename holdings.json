@@ -1,5 +1,5 @@
 {
-  "note": "Activos en cartera. El aviso de apertura y update_prices.py leen esta lista para no desincronizarse.",
+  "note": "Activos en cartera. El aviso de apertura y update_prices.py leen solo el array holdings (tickers). Los depósitos/fondos a plazo están en deposits; no mezclarlos con holdings para no romper la actualización de precios.",
   "holdings": [
     {"ticker": "TSLA", "name": "Tesla", "currency": "USD", "symbol": "TSLA"},
     {"ticker": "SPCX", "name": "SpaceX", "currency": "USD", "symbol": "SPCX"},
@@ -7,5 +7,17 @@
     {"ticker": "QDVE", "name": "iShares S&P 500 Info Tech", "currency": "EUR", "symbol": "QDVE.DE"},
     {"ticker": "VWCE", "name": "Vanguard FTSE All-World", "currency": "EUR", "symbol": "VWCE.DE"},
     {"ticker": "BTC", "name": "Bitcoin", "currency": "EUR", "symbol": "BTC-EUR"}
+  ],
+  "deposits": [
+    {
+      "id": "dep-usd-fondo-20261201",
+      "name": "Fondo USD 3,69% TIR (interés diario)",
+      "currency": "USD",
+      "principal": 3000,
+      "date": "2026-12-01",
+      "tir": 3.69,
+      "accrual": "daily_simple",
+      "note": "Nombre provisional; no se ha indicado el nombre comercial del fondo. Valor = principal × (1 + (tir/100/365) × días desde date), convertido a EUR con el eurusd de prices.json, igual que el depósito USD de la app."
+    }
   ]
 }
