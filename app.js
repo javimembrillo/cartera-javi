@@ -170,10 +170,11 @@ async function load(){
   }
   const liquidated=applyDepositLiquidations();
   const seeded=applyDepositSeeds();
+  const switched=applyRevolutSwitch();
   applyLedger();
   dataLoaded=true;
   persistLocal();
-  if((depositTxs.length&&!cloudHadDeposits)||liquidated||seeded){
+  if((depositTxs.length&&!cloudHadDeposits)||liquidated||seeded||switched){
     try{await save();}catch(e){console.error(e);}
   }
 }
@@ -191,6 +192,32 @@ function applyDepositSeeds(){
     if(S.tin!=null) deposits[S.k]={tin:S.tin};
     added=true;
   });
+  return added;
+}
+// 26/12/2026: Javi retira el fondo USD de 3.000 $ y pasa su liquidez defensiva a la cuenta
+// remunerada de Revolut en euros (4.805,38 €, 2,72% TIN / 2,75% TAE, intereses diarios).
+// Se aplica DESPUÉS de sembrar el fondo USD, para que el histórico del 01/12 al 26/12 lo conserve.
+// Cada movimiento se apunta una sola vez (id fijo). La retirada es por el valor acumulado del fondo USD
+// (aportado + intereses) que calcula la propia app el 26/12/2026, igual que las liquidaciones del 06/11/2026.
+const DEP_USD_WITHDRAWAL={id:'ret-usd-fondo-20261226',k:'USD',d:'2026-12-26',note:'Retirada del fondo USD 3,69% TIR (aportado + intereses)'};
+const DEP_REVOLUT_EUR={id:'dep-eur-revolut-20261226',d:'2026-12-26',k:'EUR',a:4805.38,tin:2.72,note:'Cuenta remunerada Revolut EUR (2,72% TIN / 2,75% TAE)'};
+function applyRevolutSwitch(){
+  let added=false;
+  const W=DEP_USD_WITHDRAWAL;
+  if(!depositTxs.some(function(t){return t&&t.id===W.id;})){
+    const prin=depPrincipalOn(W.d,W.k);
+    if(prin>0.005){
+      const val=Math.round(depValueNativeOn(W.d,W.k)*100)/100;
+      depositTxs.push({id:W.id,d:W.d,k:W.k,a:-val,tin:(deposits[W.k]&&deposits[W.k].tin)||0,note:W.note});
+      added=true;
+    }
+  }
+  const S=DEP_REVOLUT_EUR;
+  if(!depositTxs.some(function(t){return t&&(t.id===S.id||(t.k===S.k&&t.d===S.d&&Math.abs((+t.a||0)-S.a)<0.01));})){
+    depositTxs.push({id:S.id,d:S.d,k:S.k,a:S.a,tin:S.tin,note:S.note});
+    added=true;
+  }
+  if(depositTxs.some(function(t){return t&&t.id===S.id;})) deposits.EUR={tin:S.tin};
   return added;
 }
 function applyDepositLiquidations(){
@@ -317,7 +344,7 @@ function renderHoldings(){
     g.appendChild(c);
   });
 }
-function renderDeps(){const g=document.getElementById('depositsGrid');if(!g)return;g.innerHTML='';const today=todayISO();['EUR','USD'].forEach(function(k){const prin=depPrincipalOn(today,k);const valN=depValueNativeOn(today,k);const valE=k==='EUR'?valN:valN/eurusd;const intN=valN-prin;const tin=(deposits[k]&&deposits[k].tin)||0;const c=document.createElement('div');c.className='card';c.innerHTML='<div style="display:flex;justify-content:space-between"><b>Dep\u00f3sito '+k+'</b><span class="badge badge-dep">TIN '+fmt(tin,2)+'%</span></div><div class="price-row"><span>Aportado neto</span><span>'+fmt(prin)+' '+k+'</span></div><div class="price-row"><span>Intereses est.</span><span class="'+(intN>=0?'pos':'neg')+'">'+(intN>=0?'+':'')+fmt(intN)+' '+k+'</span></div><div class="value-eur">'+fmt(valE)+' \u20ac</div>'+((prin<0.005&&depositTxs.some(function(t){return t.k===k&&t.a<0&&String(t.id||'').indexOf('liq-')===0;}))?'<div class="muted">Liquidado el 06/11/2026</div>':'');g.appendChild(c);});const tb=document.getElementById('depTxBody');if(!tb)return;tb.innerHTML='';depositTxs.slice().sort(function(a,b){return b.d.localeCompare(a.d);}).forEach(function(t){const cls=t.a>=0?'pos':'neg';tb.innerHTML+='<tr><td>'+t.d+'</td><td>'+t.k+'</td><td class="'+cls+'">'+(t.a>=0?'+':'')+fmt(t.a)+' '+t.k+'</td><td>'+fmt(t.tin||0,2)+'%</td><td style="text-align:left">'+(t.note||'')+'</td><td><button class="btn-danger" onclick="removeDepositTx(\''+t.id+'\')">Quitar</button></td></tr>';});}
+function renderDeps(){const g=document.getElementById('depositsGrid');if(!g)return;g.innerHTML='';const today=todayISO();['EUR','USD'].forEach(function(k){const prin=depPrincipalOn(today,k);const valN=depValueNativeOn(today,k);const valE=k==='EUR'?valN:valN/eurusd;const intN=valN-prin;const tin=(deposits[k]&&deposits[k].tin)||0;const c=document.createElement('div');c.className='card';c.innerHTML='<div style="display:flex;justify-content:space-between"><b>Dep\u00f3sito '+k+'</b><span class="badge badge-dep">TIN '+fmt(tin,2)+'%</span></div><div class="price-row"><span>Aportado neto</span><span>'+fmt(prin)+' '+k+'</span></div><div class="price-row"><span>Intereses est.</span><span class="'+(intN>=0?'pos':'neg')+'">'+(intN>=0?'+':'')+fmt(intN)+' '+k+'</span></div><div class="value-eur">'+fmt(valE)+' \u20ac</div>'+((prin<0.005&&depositTxs.some(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}))?(function(){var ds=depositTxs.filter(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}).map(function(t){return t.d;}).sort();var p=String(ds[ds.length-1]||'').split('-');return '<div class="muted">Liquidado el '+(p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'06/11/2026')+'</div>';})():'');g.appendChild(c);});const tb=document.getElementById('depTxBody');if(!tb)return;tb.innerHTML='';depositTxs.slice().sort(function(a,b){return b.d.localeCompare(a.d);}).forEach(function(t){const cls=t.a>=0?'pos':'neg';tb.innerHTML+='<tr><td>'+t.d+'</td><td>'+t.k+'</td><td class="'+cls+'">'+(t.a>=0?'+':'')+fmt(t.a)+' '+t.k+'</td><td>'+fmt(t.tin||0,2)+'%</td><td style="text-align:left">'+(t.note||'')+'</td><td><button class="btn-danger" onclick="removeDepositTx(\''+t.id+'\')">Quitar</button></td></tr>';});}
 function renderTotal(){
   const v=total(),invDep=depInvestedEUROn(todayISO()),invS=investedStocksEUR,invB=investedBtcEUR,inv=invS+invB+invDep;
   const vS=stocksNow(),vB=btcNow(),vD=depNow(),fees=btcFeesOn(todayISO());
