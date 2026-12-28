@@ -171,10 +171,11 @@ async function load(){
   const liquidated=applyDepositLiquidations();
   const seeded=applyDepositSeeds();
   const switched=applyRevolutSwitch();
+  const stockSeeded=applyStockSeeds();
   applyLedger();
   dataLoaded=true;
   persistLocal();
-  if((depositTxs.length&&!cloudHadDeposits)||liquidated||seeded||switched){
+  if((depositTxs.length&&!cloudHadDeposits)||liquidated||seeded||switched||stockSeeded){
     try{await save();}catch(e){console.error(e);}
   }
 }
@@ -218,6 +219,18 @@ function applyRevolutSwitch(){
     added=true;
   }
   if(depositTxs.some(function(t){return t&&t.id===S.id;})) deposits.EUR={tin:S.tin};
+  return added;
+}
+// 28/12/2026: compras de Javi en Revolut: 1,62380026 SPCX a 154,20 $ (250,39 $) y 2,90697674 VWCE a 172 € (500 €).
+// Se apuntan en extraTxs una sola vez (id fijo, o si ya existe una compra igual del mismo día), igual que las semillas de depósitos.
+const STOCK_SEEDS=[{id:'buy-spcx-20261228',d:'2026-12-28',t:'SPCX',q:1.62380026,a:-250.39,c:'USD'},{id:'buy-vwce-20261228',d:'2026-12-28',t:'VWCE',q:2.90697674,a:-500,c:'EUR'}];
+function applyStockSeeds(){
+  let added=false;
+  STOCK_SEEDS.forEach(function(S){
+    if(extraTxs.some(function(t){return t&&(t.id===S.id||(t.t===S.t&&t.d===S.d&&Math.abs((+t.q||0)-S.q)<1e-8));}))return;
+    extraTxs.push({id:S.id,d:S.d,t:S.t,q:S.q,a:S.a,c:S.c});
+    added=true;
+  });
   return added;
 }
 function applyDepositLiquidations(){
