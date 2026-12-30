@@ -184,7 +184,8 @@ async function load(){
 const DEP_LIQUIDATIONS=[{id:'liq-EUR-20261106',k:'EUR',d:'2026-11-06'},{id:'liq-USD-20261106',k:'USD',d:'2026-11-06'}];
 // Aportación 01/12/2026: fondo USD 3.000 $ al 3,69% TIR con intereses diarios.
 // Se apunta una sola vez (id fijo). El devengo es el de la app: simple diario TIN/365.
-const DEP_SEEDS=[{id:'dep-usd-fondo-20261201',d:'2026-12-01',k:'USD',a:3000,tin:3.69,note:'Fondo USD 3,69% TIR (interés diario)'}];
+// 30/12/2026: aportación nueva de 193,47 € desde Revolut Pro a la cuenta remunerada en euros, al mismo interés.
+const DEP_SEEDS=[{id:'dep-usd-fondo-20261201',d:'2026-12-01',k:'USD',a:3000,tin:3.69,note:'Fondo USD 3,69% TIR (interés diario)'},{id:'dep-eur-revolut-20261230',d:'2026-12-30',k:'EUR',a:193.47,tin:2.72,note:'Aportación Pro → Cuenta remunerada Revolut EUR (2,72% TIN / 2,75% TAE)'}];
 function applyDepositSeeds(){
   let added=false;
   DEP_SEEDS.forEach(function(S){

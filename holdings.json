@@ -19,7 +19,19 @@
       "tae": 2.75,
       "tir": 2.75,
       "accrual": "daily_simple",
-      "note": "Sustituye al fondo USD de 3.000 $ (dep-usd-fondo-20261201), retirado el 26/12/2026. Saldo indicado por Javi el 26/12/2026: 4.805,38 €, con intereses diarios. Valor = principal × (1 + (tin/100/365) × días desde date), en EUR, igual que el depósito EUR de la app; el saldo indicado ya es el valor a 26/12/2026."
+      "note": "Sustituye al fondo USD de 3.000 $ (dep-usd-fondo-20261201), retirado el 26/12/2026. Saldo indicado por Javi el 26/12/2026: 4.805,38 €, con intereses diarios. Valor = principal × (1 + (tin/100/365) × días desde date), en EUR, igual que el depósito EUR de la app; el saldo indicado ya es el valor a 26/12/2026. Desde el 30/12/2026, sumar también dep-eur-revolut-20261230 (193,47 €), que es una aportación a esta misma cuenta remunerada; mostrar una sola cuenta."
+    },
+    {
+      "id": "dep-eur-revolut-20261230",
+      "name": "Cuenta remunerada Revolut EUR (2,72% TIN / 2,75% TAE) - aportación adicional",
+      "currency": "EUR",
+      "principal": 193.47,
+      "date": "2026-12-30",
+      "tin": 2.72,
+      "tae": 2.75,
+      "tir": 2.75,
+      "accrual": "daily_simple",
+      "note": "Aportación nueva desde Revolut Pro el 30/12/2026 a las 07:40 (hora de Madrid), sumada a la inversión neta. Misma cuenta que dep-eur-revolut-20261226: sumar ambas entradas en una sola cuenta remunerada. Valor = principal × (1 + (tin/100/365) × días desde date), en EUR, igual que el depósito EUR de la app; no añadir aparte los intereses pagados."
     }
   ]
 }
