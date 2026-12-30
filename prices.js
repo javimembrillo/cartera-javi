@@ -8,8 +8,8 @@ const YSYM={'TSLA':'TSLA','SPCX':'SPCX','NVDA':'NVDA','QDVE.DE':'QDVE','VWCE.DE'
 function patchPriceStatus(){
   const el=document.getElementById('totalSub');
   if(!el)return;
-  const base=(el.textContent||'').replace(/\s*[·|]\s*Precios:.*$/,'');
-  el.textContent=base+' · Precios: '+(priceStatus||'pendiente');
+  const base=(el.textContent||'').replace(/(?:\s*[·|]\s*|^)Precios:.*$/,'');
+  el.textContent=(base?base+' · ':'')+'Precios: '+(priceStatus||'pendiente');
 }
 function setStatus(s){priceStatus=s;patchPriceStatus();}
 function fmtWhen(dt){

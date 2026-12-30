@@ -400,26 +400,17 @@ function renderHoldings(){
     g.appendChild(c);
   });
 }
-function renderDeps(){const g=document.getElementById('depositsGrid');if(!g)return;g.innerHTML='';const today=todayISO();['EUR','USD'].forEach(function(k){const prin=depPrincipalOn(today,k);const valN=depValueNativeOn(today,k);const valE=k==='EUR'?valN:valN/eurusd;const intN=valN-prin;const tin=(deposits[k]&&deposits[k].tin)||0;const c=document.createElement('div');c.className='card';c.innerHTML='<div style="display:flex;justify-content:space-between"><b>Dep\u00f3sito '+k+'</b><span class="badge badge-dep">TIN '+fmt(tin,2)+'%</span></div><div class="price-row"><span>Aportado neto</span><span>'+fmt(prin)+' '+k+'</span></div><div class="price-row"><span>Intereses est. netos (IRPF 19%)</span><span class="'+(intN>=0?'pos':'neg')+'">'+(intN>=0?'+':'')+fmt(intN)+' '+k+'</span></div><div class="value-eur">'+fmt(valE)+' \u20ac</div>'+((prin<0.005&&depositTxs.some(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}))?(function(){var ds=depositTxs.filter(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}).map(function(t){return t.d;}).sort();var p=String(ds[ds.length-1]||'').split('-');return '<div class="muted">Liquidado el '+(p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'06/11/2026')+'</div>';})():'');g.appendChild(c);});const tb=document.getElementById('depTxBody');if(!tb)return;tb.innerHTML='';depositTxs.slice().sort(function(a,b){return b.d.localeCompare(a.d);}).forEach(function(t){const cls=t.a>=0?'pos':'neg';tb.innerHTML+='<tr><td>'+t.d+'</td><td>'+t.k+'</td><td class="'+cls+'">'+(t.a>=0?'+':'')+fmt(t.a)+' '+t.k+'</td><td>'+fmt(t.tin||0,2)+'%</td><td style="text-align:left">'+(t.note||'')+'</td><td><button class="btn-danger" onclick="removeDepositTx(\''+t.id+'\')">Quitar</button></td></tr>';});}
+function renderDeps(){const g=document.getElementById('depositsGrid');if(!g)return;g.innerHTML='';const today=todayISO();['EUR','USD'].forEach(function(k){const prin=depPrincipalOn(today,k);const valN=depValueNativeOn(today,k);const valE=k==='EUR'?valN:valN/eurusd;const intN=valN-prin;const tin=(deposits[k]&&deposits[k].tin)||0;const c=document.createElement('div');c.className='card';c.innerHTML='<div style="display:flex;justify-content:space-between"><b>Dep\u00f3sito '+k+'</b><span class="badge badge-dep">TIN '+fmt(tin,2)+'%</span></div><div class="price-row"><span>Aportado neto</span><span>'+fmt(prin)+' '+k+'</span></div><div class="price-row"><span>Intereses est. netos (IRPF 19%)</span><span class="'+(intN>=0?'pos':'neg')+'">'+(intN>=0?'+':'')+fmt(intN)+' '+k+'</span></div><div class="value-eur">'+fmt(valE)+' \u20ac</div>'+((prin<0.005&&depositTxs.some(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}))?(function(){var ds=depositTxs.filter(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}).map(function(t){return t.d;}).sort();var p=String(ds[ds.length-1]||'').split('-');return '<div class="muted">Liquidado el '+(p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'06/11/2026')+'</div>';})():'');g.appendChild(c);});const tb=document.getElementById('depTxBody');if(!tb)return;tb.innerHTML='';depositTxs.slice().sort(function(a,b){return b.d.localeCompare(a.d);}).forEach(function(t){const cls=t.a>=0?'pos':'neg';tb.innerHTML+='<tr><td>'+t.d+'</td><td>'+t.k+'</td><td class="'+cls+'">'+(t.a>=0?'+':'')+fmt(t.a)+' '+t.k+'</td><td>'+fmt(t.tin||0,2)+'%</td><td style="text-align:left">'+(t.note||'')+'</td><td><button class="btn-danger" onclick="removeDepositTx(\''+t.id+'\')">Quitar</button></td></tr>';});updateHistorySummary('depHistorySummary','Histórico de depósitos',tb.children.length);}
 function renderTotal(){
-  const v=total(),invDep=depInvestedEUROn(todayISO()),invS=investedStocksEUR,invB=investedBtcEUR,inv=invS+invB+invDep;
-  const vS=stocksNow(),vB=btcNow(),vD=depNow(),fees=btcFeesOn(todayISO());
-  const plBolsa=vS-invS,plBtc=vB-invB,plFondos=vD-invDep,pl=v-inv;
-  const pct=inv?pl/inv*100:0,pctB=invS?plBolsa/invS*100:0,pctF=invDep?plFondos/invDep*100:0,pctC=invB?plBtc/invB*100:0;
-  const tv=document.getElementById('totalValue');if(tv)tv.textContent=fmt(v)+' \u20ac';
+  const v=total(),inv=investedTotal();
+  const pl=v-inv;
+  const pct=inv?pl/inv*100:0;
   const plEl=document.getElementById('plLine');
   if(plEl){
-    let html='Invertido neto (acciones + bitcoin + dep\u00f3sitos): <b>'+fmt(inv)+' \u20ac</b>';
-    if(fees) html+=' \u00b7 comisiones BTC <span class="neg">-'+fmt(fees)+' \u20ac</span> (coste, sin valor)';
-    html+='<br>Acciones valor '+fmt(vS)+' \u20ac \u00b7 invertido '+fmt(invS)+' \u20ac';
-    if(vB||invB) html+=' \u00b7 Bitcoin valor '+fmt(vB)+' \u20ac \u00b7 invertido '+fmt(invB)+' \u20ac';
-    html+=' \u00b7 Dep\u00f3sitos valor '+fmt(vD)+' \u20ac \u00b7 invertido '+fmt(invDep)+' \u20ac<br>';
-    html+='P/L real bolsa: <span class="'+(plBolsa>=0?'pos':'neg')+'">'+(plBolsa>=0?'+':'')+fmt(plBolsa)+' \u20ac ('+fmt(pctB,1)+'%)</span>';
-    if(vB||invB) html+=' \u00b7 P/L real bitcoin: <span class="'+(plBtc>=0?'pos':'neg')+'">'+(plBtc>=0?'+':'')+fmt(plBtc)+' \u20ac ('+fmt(pctC,1)+'%)</span>';
-    html+=' \u00b7 P/L real fondos: <span class="'+(plFondos>=0?'pos':'neg')+'">'+(plFondos>=0?'+':'')+fmt(plFondos)+' \u20ac ('+fmt(pctF,1)+'%)</span> \u00b7 P/L real total: <span class="'+(pl>=0?'pos':'neg')+'">'+(pl>=0?'+':'')+fmt(pl)+' \u20ac ('+fmt(pct,1)+'%)</span>';
-    plEl.innerHTML=html;
+    plEl.className='total-value '+(pl>=0?'pos':'neg');
+    plEl.textContent=(pl>=0?'+':'')+fmt(pl)+' € ('+fmt(pct,1)+'%)';
   }
-  const sub=document.getElementById('totalSub');if(sub)sub.textContent='EUR/USD \u2248 '+fmt(eurusd,4);
+  const sub=document.getElementById('totalSub');if(sub)sub.textContent='';
 }
 function renderDayMove(){const el=document.getElementById('dayPl'),sub=document.getElementById('daySub');if(!el)return;try{const prevD=prevCloseISO();const prev=snapshotOn(prevD,false);const nowV=total(),nowInv=investedTotal(),nowPl=nowV-nowInv;const dPl=nowPl-(prev.pl||0),dV=nowV-prev.v,dInv=nowInv-prev.inv;el.className='day-val '+(dPl>=0?'pos':'neg');el.textContent=(dPl>=0?'+':'')+fmt(dPl)+' \u20ac';if(sub)sub.innerHTML='Cierre '+prevD+' \u00b7 valor entonces '+fmt(prev.v)+' \u20ac \u00b7 P/L entonces '+(prev.pl>=0?'+':'')+fmt(prev.pl)+' \u20ac<br>Hoy valor '+fmt(nowV)+' \u20ac \u00b7 cambio valor '+(dV>=0?'+':'')+fmt(dV)+' \u20ac \u00b7 aportado desde cierre '+(dInv>=0?'+':'')+fmt(dInv)+' \u20ac';}catch(e){console.error(e);el.textContent='sin dato';if(sub)sub.textContent=String(e.message||e);}}
 function updatePrice(t,v){prices[t]=parseFloat(v)||0;save();renderAll();}
@@ -446,6 +437,7 @@ async function addBtc(){
   setSaveHint('Guardando Bitcoin\u2026');
   try{await save();}catch(e){}
 }
+function updateHistorySummary(id,title,count){const el=document.getElementById(id);if(el)el.textContent=title+' ('+count+(count===1?' movimiento':' movimientos')+')';}
 function renderBtcTxs(){
   const tb=document.getElementById('btcTxBody');if(!tb)return;
   tb.innerHTML='';
@@ -456,6 +448,7 @@ function renderBtcTxs(){
     const label=isFee?'Comisi\u00f3n':'Compra';
     tb.innerHTML+='<tr><td>'+t.d+'</td><td>'+label+'</td><td>'+qty+'</td><td class="neg">-'+fmt(amt)+' \u20ac</td><td><button class="btn-danger" onclick="removeExtraTx(\''+t.id+'\')">Quitar</button></td></tr>';
   });
+  updateHistorySummary('btcHistorySummary','Histórico de Bitcoin',tb.children.length);
 }
 async function removeExtraTx(id){
   extraTxs=extraTxs.filter(function(t){return t.id!==id;});
