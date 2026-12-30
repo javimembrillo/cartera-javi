@@ -54,9 +54,47 @@ const chartInst={};
 
 function stockTxs(){return SEED.concat(extraTxs);}
 function weekDates(){const out=[],end=new Date();let d=new Date('2024-11-01T12:00:00');while(d<=end){out.push(isoFromDate(d));d.setDate(d.getDate()+7);}stockTxs().forEach(x=>{if(x.d&&out.indexOf(x.d)<0)out.push(x.d);});depositTxs.forEach(x=>{if(x.d&&out.indexOf(x.d)<0)out.push(x.d);});out.sort();return out;}
-function lotsAt(dateStr){const lots={EUR:[],USD:[]};(depositTxs||[]).filter(function(t){return t&&t.d&&t.d<=dateStr;}).sort(function(a,b){return a.d.localeCompare(b.d)||String(a.id||'').localeCompare(String(b.id||''));}).forEach(function(t){const k=(t.k==='USD')?'USD':'EUR';const tin=t.tin!=null?t.tin:(deposits[k]&&deposits[k].tin)||0;if(t.a>=0) lots[k].push({d:t.d,a:t.a,tin});else{let need=-t.a;while(need>1e-8&&lots[k].length){const L=lots[k][0];const take=Math.min(L.a,need);L.a-=take;need-=take;if(L.a<1e-8)lots[k].shift();}}});return lots;}
-function depPrincipalOn(dateStr,k){return lotsAt(dateStr)[k].reduce(function(s,L){return s+L.a;},0);}
-function depValueNativeOn(dateStr,k){return lotsAt(dateStr)[k].reduce(function(s,L){return s+L.a*(1+(L.tin/100/365)*daysBetween(L.d,dateStr));},0);}
+// Retención del 19% de IRPF: los intereses de los depósitos se calculan netos.
+const DEP_IRPF_WITHHOLDING_RATE=0.19;
+function depNetInterest(gross){return gross*(1-DEP_IRPF_WITHHOLDING_RATE);}
+function depLotValueOn(L,dateStr){return L.a+depNetInterest(L.a*(L.tin/100/365)*daysBetween(L.d,dateStr));}
+// 30/12/2026: Javi fija el saldo de la cuenta remunerada en euros en 5.000 € (incluidas las aportaciones
+// del 26/12 y del 30/12). Desde ese día todo el saldo genera interés neto. Es solo un ajuste de valoración:
+// no se crea ningún movimiento y no cambia el capital invertido.
+const DEP_EUR_BASELINE={d:'2026-12-30',k:'EUR',balance:5000,tin:2.72};
+function lotsAt(dateStr){
+  const lots={EUR:[],USD:[]};
+  let rebased=false;
+  function rebase(){
+    if(rebased||dateStr<DEP_EUR_BASELINE.d)return;
+    rebased=true;
+    const B=DEP_EUR_BASELINE;
+    if(lots[B.k].length){
+      const p=lots[B.k].reduce(function(s,L){return s+L.p;},0);
+      lots[B.k]=[{d:B.d,a:B.balance,p:p,tin:B.tin,base:true}];
+    }
+  }
+  (depositTxs||[]).filter(function(t){return t&&t.d&&t.d<=dateStr;}).sort(function(a,b){return a.d.localeCompare(b.d)||String(a.id||'').localeCompare(String(b.id||''));}).forEach(function(t){
+    if(t.d>DEP_EUR_BASELINE.d)rebase();
+    const k=(t.k==='USD')?'USD':'EUR';
+    const tin=t.tin!=null?t.tin:(deposits[k]&&deposits[k].tin)||0;
+    if(t.a>=0) lots[k].push({d:t.d,a:t.a,p:t.a,tin:tin});
+    else{
+      let need=-t.a;
+      while(need>1e-8&&lots[k].length){
+        const L=lots[k][0];
+        const take=Math.min(L.a,need);
+        if(L.base)L.p=L.p*(L.a-take)/L.a;else L.p-=take;
+        L.a-=take;need-=take;
+        if(L.a<1e-8)lots[k].shift();
+      }
+    }
+  });
+  rebase();
+  return lots;
+}
+function depPrincipalOn(dateStr,k){return lotsAt(dateStr)[k].reduce(function(s,L){return s+L.p;},0);}
+function depValueNativeOn(dateStr,k){return lotsAt(dateStr)[k].reduce(function(s,L){return s+depLotValueOn(L,dateStr);},0);}
 function depValueEUROn(dateStr){return depValueNativeOn(dateStr,'EUR')+depValueNativeOn(dateStr,'USD')/fxOn(dateStr);}
 function depInvestedEUROn(dateStr){let eur=0;(depositTxs||[]).filter(function(t){return t&&t.d&&t.d<=dateStr;}).forEach(function(t){eur+=t.k==='EUR'?t.a:t.a/fxOn(t.d);});return eur;}
 function snapshotOn(dateStr,live){
@@ -183,7 +221,7 @@ async function load(){
 // acumulado (aportado + intereses) que calcula la propia app en esa fecha.
 const DEP_LIQUIDATIONS=[{id:'liq-EUR-20261106',k:'EUR',d:'2026-11-06'},{id:'liq-USD-20261106',k:'USD',d:'2026-11-06'}];
 // Aportación 01/12/2026: fondo USD 3.000 $ al 3,69% TIR con intereses diarios.
-// Se apunta una sola vez (id fijo). El devengo es el de la app: simple diario TIN/365.
+// Se apunta una sola vez (id fijo). El devengo es el de la app: simple diario TIN/365, neto del 19% de IRPF.
 // 30/12/2026: aportación nueva de 193,47 € desde Revolut Pro a la cuenta remunerada en euros, al mismo interés.
 const DEP_SEEDS=[{id:'dep-usd-fondo-20261201',d:'2026-12-01',k:'USD',a:3000,tin:3.69,note:'Fondo USD 3,69% TIR (interés diario)'},{id:'dep-eur-revolut-20261230',d:'2026-12-30',k:'EUR',a:193.47,tin:2.72,note:'Aportación Pro → Cuenta remunerada Revolut EUR (2,72% TIN / 2,75% TAE)'}];
 function applyDepositSeeds(){
@@ -362,7 +400,7 @@ function renderHoldings(){
     g.appendChild(c);
   });
 }
-function renderDeps(){const g=document.getElementById('depositsGrid');if(!g)return;g.innerHTML='';const today=todayISO();['EUR','USD'].forEach(function(k){const prin=depPrincipalOn(today,k);const valN=depValueNativeOn(today,k);const valE=k==='EUR'?valN:valN/eurusd;const intN=valN-prin;const tin=(deposits[k]&&deposits[k].tin)||0;const c=document.createElement('div');c.className='card';c.innerHTML='<div style="display:flex;justify-content:space-between"><b>Dep\u00f3sito '+k+'</b><span class="badge badge-dep">TIN '+fmt(tin,2)+'%</span></div><div class="price-row"><span>Aportado neto</span><span>'+fmt(prin)+' '+k+'</span></div><div class="price-row"><span>Intereses est.</span><span class="'+(intN>=0?'pos':'neg')+'">'+(intN>=0?'+':'')+fmt(intN)+' '+k+'</span></div><div class="value-eur">'+fmt(valE)+' \u20ac</div>'+((prin<0.005&&depositTxs.some(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}))?(function(){var ds=depositTxs.filter(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}).map(function(t){return t.d;}).sort();var p=String(ds[ds.length-1]||'').split('-');return '<div class="muted">Liquidado el '+(p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'06/11/2026')+'</div>';})():'');g.appendChild(c);});const tb=document.getElementById('depTxBody');if(!tb)return;tb.innerHTML='';depositTxs.slice().sort(function(a,b){return b.d.localeCompare(a.d);}).forEach(function(t){const cls=t.a>=0?'pos':'neg';tb.innerHTML+='<tr><td>'+t.d+'</td><td>'+t.k+'</td><td class="'+cls+'">'+(t.a>=0?'+':'')+fmt(t.a)+' '+t.k+'</td><td>'+fmt(t.tin||0,2)+'%</td><td style="text-align:left">'+(t.note||'')+'</td><td><button class="btn-danger" onclick="removeDepositTx(\''+t.id+'\')">Quitar</button></td></tr>';});}
+function renderDeps(){const g=document.getElementById('depositsGrid');if(!g)return;g.innerHTML='';const today=todayISO();['EUR','USD'].forEach(function(k){const prin=depPrincipalOn(today,k);const valN=depValueNativeOn(today,k);const valE=k==='EUR'?valN:valN/eurusd;const intN=valN-prin;const tin=(deposits[k]&&deposits[k].tin)||0;const c=document.createElement('div');c.className='card';c.innerHTML='<div style="display:flex;justify-content:space-between"><b>Dep\u00f3sito '+k+'</b><span class="badge badge-dep">TIN '+fmt(tin,2)+'%</span></div><div class="price-row"><span>Aportado neto</span><span>'+fmt(prin)+' '+k+'</span></div><div class="price-row"><span>Intereses est. netos (IRPF 19%)</span><span class="'+(intN>=0?'pos':'neg')+'">'+(intN>=0?'+':'')+fmt(intN)+' '+k+'</span></div><div class="value-eur">'+fmt(valE)+' \u20ac</div>'+((prin<0.005&&depositTxs.some(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}))?(function(){var ds=depositTxs.filter(function(t){return t.k===k&&t.a<0&&/^(liq|ret)-/.test(String(t.id||''));}).map(function(t){return t.d;}).sort();var p=String(ds[ds.length-1]||'').split('-');return '<div class="muted">Liquidado el '+(p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'06/11/2026')+'</div>';})():'');g.appendChild(c);});const tb=document.getElementById('depTxBody');if(!tb)return;tb.innerHTML='';depositTxs.slice().sort(function(a,b){return b.d.localeCompare(a.d);}).forEach(function(t){const cls=t.a>=0?'pos':'neg';tb.innerHTML+='<tr><td>'+t.d+'</td><td>'+t.k+'</td><td class="'+cls+'">'+(t.a>=0?'+':'')+fmt(t.a)+' '+t.k+'</td><td>'+fmt(t.tin||0,2)+'%</td><td style="text-align:left">'+(t.note||'')+'</td><td><button class="btn-danger" onclick="removeDepositTx(\''+t.id+'\')">Quitar</button></td></tr>';});}
 function renderTotal(){
   const v=total(),invDep=depInvestedEUROn(todayISO()),invS=investedStocksEUR,invB=investedBtcEUR,inv=invS+invB+invDep;
   const vS=stocksNow(),vB=btcNow(),vD=depNow(),fees=btcFeesOn(todayISO());
